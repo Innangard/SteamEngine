@@ -8,8 +8,9 @@
 # No external dependencies, stdlib only
 #
 # Usage:
-#   python crawler.py          (crawls until queue is empty or Ctrl+C)
-#   python crawler.py resume   (resume a previous crawl)
+#   python crawler.py
+# Always picks up where the last run left off (crawls until the queue
+# is empty or Ctrl+C). To start over, delete crawl_data/crawl.db.
 
 from urllib.request import urlopen, Request
 from urllib.error import URLError, HTTPError
@@ -169,7 +170,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS urls (
             id INTEGER PRIMARY KEY,
             url TEXT UNIQUE NOT NULL,
-            visited INTEGER DEFAULT 0
+            visited INTEGER DEFAULT 0,
+            links_saved INTEGER DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS queue (
             pos INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -195,6 +197,23 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_urls_url ON urls(url);
         CREATE INDEX IF NOT EXISTS idx_queue_pop ON queue(priority, pos);
+        CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(source_id);
+    ''')
+
+    # Databases made before links_saved existed need the column added.
+    # links_saved = 1 means this page's outgoing links are in edges
+    # (even if it had zero links), so it never needs re-downloading.
+    columns = []
+    for row in conn.execute('PRAGMA table_info(urls)'):
+        columns.append(row[1])
+    if 'links_saved' not in columns:
+        print('Adding links_saved column to urls...')
+        conn.execute('ALTER TABLE urls ADD COLUMN links_saved INTEGER DEFAULT 0')
+
+    # Any page that has links in edges has them saved
+    conn.execute('''
+        UPDATE urls SET links_saved = 1
+        WHERE links_saved = 0 AND id IN (SELECT source_id FROM edges)
     ''')
     conn.commit()
     return conn
@@ -422,7 +441,7 @@ def save_matrix(conn):
 
 # ---- Main crawl function ----
 
-def crawl(resume=False):
+def crawl():
     # Extract domain from seed URL for filtering links later
     domain = urlparse(SEED_URL).netloc
     robots = load_robots(domain)
@@ -433,29 +452,23 @@ def crawl(resume=False):
     conn = init_db()
     backfill_page_text(conn)
 
-    # Either resume from database or start fresh
-    if resume:
-        # Try loading from database first
-        state = db_load_state(conn)
-        if state is None:
-            # DB is empty, try importing from page files
-            print('Database empty, looking for page files to import...')
-            state = db_import_pages(conn)
+    # Always pick up from whatever is in the database.
+    # An empty or brand new database just means starting fresh.
+    state = db_load_state(conn)
+    if state is None:
+        # DB is empty, try importing from old page files
+        state = db_import_pages(conn)
 
-        if state is None:
-            print('Nothing to resume from, starting fresh.')
-            visited = set()
-            url_to_id = {}
-            next_id = 1
-        else:
-            visited = state['visited']
-            url_to_id = state['url_to_id']
-            next_id = state['next_id']
-            print('Resumed: {} pages done'.format(len(visited)))
-    else:
+    if state is None:
+        print('Empty database, starting a fresh crawl.')
         visited = set()           # URLs we've already crawled
         url_to_id = {}            # maps each URL to a numeric page ID
         next_id = 1               # next ID to assign
+    else:
+        visited = state['visited']
+        url_to_id = state['url_to_id']
+        next_id = state['next_id']
+        print('Resumed: {} pages done'.format(len(visited)))
 
     # Number of pages actually crawled so far
     count = len(visited)
@@ -474,9 +487,26 @@ def crawl(resume=False):
             seen_app_ids.add(aid)
 
     # Tidy up whatever the queue has in it from earlier runs
-    if resume:
-        print('Cleaning queue...')
-        db_clean_queue(conn, visited, seen_app_ids)
+    print('Cleaning queue...')
+    db_clean_queue(conn, visited, seen_app_ids)
+
+    # Crawled pages whose links were never saved (they were lost with
+    # the old state.json). Queue them to be downloaded again just for
+    # their links. Priority -0.5 puts them right after the home page (-1)
+    # and before everything new, including new app pages (0), so the link
+    # graph gets finished first. The queue cleanup above drops these on
+    # the next resume, then any still missing links get re-added here.
+    relink_urls = set()
+    for row in conn.execute(
+            'SELECT url FROM urls WHERE visited = 1 AND links_saved = 0'):
+        relink_urls.add(row[0])
+    relink_urls.discard(SEED_URL)  # the home page is re-read anyway
+    for r_url in relink_urls:
+        conn.execute('INSERT INTO queue (url, priority) VALUES (?, -0.5)', (r_url,))
+    conn.commit()
+    if relink_urls:
+        print('Queued {} crawled pages to re-download for their links'.format(
+            len(relink_urls)))
 
     # Always start with the store home page. Priority -1 puts it ahead
     # of everything else in the queue, even app pages. The home page
@@ -505,10 +535,14 @@ def crawl(resume=False):
             # Just in case an entry slipped in with ?l= or ?snr=
             url = remove_junk_params(url)
 
-            # Skip pages we already have, except the home page once per run
+            # Skip pages we already have, except the home page once per
+            # run and pages queued to recover their missing links
             is_home = url == SEED_URL and refresh_home
+            is_relink = url in relink_urls
             if is_home:
                 refresh_home = False
+            elif is_relink:
+                relink_urls.discard(url)  # only re-download it once
             elif url in visited:
                 continue
 
@@ -607,6 +641,8 @@ def crawl(resume=False):
             # (so re-reading the home page doesn't pile up duplicates)
             conn.execute('DELETE FROM edges WHERE source_id = ?', (page_id,))
             db_add_edges(conn, page_id, outgoing_ids)
+            # Mark the links as saved, even if there were none
+            conn.execute('UPDATE urls SET links_saved = 1 WHERE id = ?', (page_id,))
 
             # Save extracted text (replaces the old home page text too)
             text = parser.get_text()
@@ -619,6 +655,9 @@ def crawl(resume=False):
 
             if is_home:
                 print('[home] {} ({} links)'.format(url, len(outgoing_ids)))
+            elif is_relink:
+                print('[relink] {} ({} links, {} left)'.format(
+                    url, len(outgoing_ids), len(relink_urls)))
             else:
                 print('[{}] {} ({} links)'.format(
                     count, url, len(outgoing_ids)))
@@ -627,9 +666,11 @@ def crawl(resume=False):
             time.sleep(DELAY)
 
     except KeyboardInterrupt:
-        # Ctrl+C pressed, commit any pending writes
-        print('\nInterrupted, saving...')
-        conn.commit()
+        # Ctrl+C pressed. Every finished page was already committed, so
+        # anything pending is a page we were in the middle of. Roll it
+        # back so its URL goes back in the queue instead of being lost.
+        print('\nInterrupted, stopping...')
+        conn.rollback()
 
     # Save URL list as {id: url} so it's easy to read
     id_to_url = {v: k for k, v in url_to_id.items()}
@@ -661,10 +702,4 @@ def crawl(resume=False):
 # ---- Entry point ----
 
 if __name__ == '__main__':
-    resume = False
-
-    # Check for "resume" argument
-    if len(sys.argv) > 1 and sys.argv[1] == 'resume':
-        resume = True
-
-    crawl(resume)
+    crawl()
