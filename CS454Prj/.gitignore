@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+crawl.db
+*.db-wal
+*.db-shm
+hltb_cache.json
+MAIN_WRITELOCK
