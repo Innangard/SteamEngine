@@ -1,0 +1,653 @@
+/* SECTION: THEMES */
+
+:root[data-theme=dark] {
+  --bg: #0F1419;
+  --panel: #171E26;
+  --border: #26303B;
+  --input-border: #33404D;
+  --text: #E6EDF3;
+  --muted: #9AA7B4;
+  --accent: #F5B544;
+  --main: #F5B544;
+  --extra: #4CD3C2;
+  --complete: #C77DFF;
+}
+
+:root[data-theme=dim] {
+  --bg: #1C232D;
+  --panel: #262F3B;
+  --border: #354050;
+  --input-border: #455163;
+  --text: #E6EDF3;
+  --muted: #AAB5C1;
+  --accent: #F5B544;
+  --main: #F5B544;
+  --extra: #4CD3C2;
+  --complete: #C77DFF;
+}
+
+:root[data-theme=light] {
+  --bg: #F4F6F8;
+  --panel: #FFFFFF;
+  --border: #D8DDE3;
+  --input-border: #C3CAD3;
+  --text: #1A2028;
+  --muted: #5B6672;
+  --accent: #B7791F;
+  --main: #B7791F;
+  --extra: #0F8A80;
+  --complete: #8B3FD9;
+}
+
+/* !SECTION */
+
+/* SECTION: PAGE */
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+a {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* !SECTION */
+
+/* SECTION: BRAND (logo + title) */
+
+#brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+  #brand h1 {
+    margin: 14px 0;
+    font: 800 30px/1 "Big Shoulders Display", system-ui, sans-serif;
+    letter-spacing: .01em;
+  }
+
+.mark {
+  width: 30px;
+  height: 26px;
+}
+
+  .mark .up {
+    fill: rgba(90, 140, 255, .8);
+  }
+
+  .mark .down {
+    fill: rgba(255, 90, 90, .8);
+  }
+
+  .mark .base {
+    fill: var(--accent);
+  }
+
+/* !SECTION */
+
+/* SECTION: HOME PAGE (body.home) */
+
+/* centres everything on the screen, a little above the middle */
+.home main {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 640px;
+  padding: 24px 24px 18vh;
+}
+
+.home header {
+  justify-content: center;
+}
+
+.home #brand {
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+  .home .mark {
+    width: 60px;
+    height: 52px;
+  }
+
+  /* shrinks with the window, never smaller than 44px or bigger than 96px */
+  .home #brand h1 {
+    font-size: clamp(44px, 10vw, 96px);
+    line-height: .85;
+    white-space: nowrap;
+    margin: 0 0 26px;
+  }
+
+.home #theme {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+}
+
+.home #q {
+  font-size: 18px;
+  padding: 16px 18px;
+}
+
+#homebtns {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+  #homebtns button {
+    padding: 9px 18px;
+    font-size: 14px;
+  }
+
+/* !SECTION */
+
+/* SECTION: WHAT EACH PAGE SHOWS (body class: home, results, chart or message) */
+
+.home #opts,
+.home #adv,
+.home #stats,
+.home #results,
+.home #pager,
+body:not(.chart) #chart,
+.chart #stats,
+.chart #results,
+.chart #pager,
+.message #stats,
+.message #pager {
+  display: none;
+}
+
+/* !SECTION */
+
+/* SECTION: FORM CONTROLS */
+
+input[type=search],
+input[type=text],
+input[type=number],
+select,
+button {
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+input[type=text],
+input[type=number],
+select {
+  padding: 4px 8px;
+  font-size: 14px;
+}
+
+input[type=number] {
+  width: 64px;
+}
+
+button {
+  cursor: pointer;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 16px 0 0;
+}
+
+/* main search box */
+#q {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+
+/* search box with its button on the results page */
+#searchrow {
+  display: flex;
+  gap: 8px;
+}
+
+  #searchrow button {
+    padding: 0 20px;
+    border-radius: 8px;
+  }
+
+/* !SECTION */
+
+/* SECTION: ADVANCED SEARCH PANEL */
+
+details {
+  margin-top: 12px;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 12px 0 0;
+  padding: 4px 14px 12px;
+}
+
+  legend {
+    color: var(--muted);
+    font-size: 13px;
+    padding: 0 6px;
+  }
+
+/* two columns: label on the left, input on the right */
+.classic {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+  .classic label {
+    margin: 0;
+  }
+
+  .classic input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 10px;
+  }
+
+/* chosen tag filters */
+#tagbox {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* !SECTION */
+
+/* SECTION: CHIPS (tags) */
+
+.chip {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+  /* .match = a tag that matches the search */
+  .chip:hover,
+  .chip.match {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  /* a tag picked as a filter */
+  .chip.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  /* the "+N more" chip */
+  .chip.more {
+    border-style: dashed;
+  }
+
+/* "+N more" opens a <details> with the rest of the tags */
+details.more {
+  display: contents;
+}
+
+  details.more summary {
+    list-style: none;
+  }
+
+  details.more summary::-webkit-details-marker {
+    display: none;
+  }
+
+  details.more .opened,
+  details.more[open] .closed {
+    display: none;
+  }
+
+  details.more[open] .opened {
+    display: inline;
+  }
+
+/* !SECTION */
+
+/* SECTION: RESULTS */
+
+/* "showing 1-10 of ..." line and the per page picker */
+#stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 20px;
+}
+
+  #stats a {
+    color: var(--muted);
+  }
+
+  #stats strong {
+    color: var(--text);
+  }
+
+/* one result row, three columns: info | small graph | scores */
+.game {
+  display: grid;
+  grid-template-columns: 1fr 170px 150px;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  margin-top: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  position: relative;
+}
+
+  .game:hover {
+    border-color: var(--accent);
+  }
+
+  /* invisible link stretched over the whole row */
+  .rowlink {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* links and tags inside the row stay clickable above it */
+  .game a.title,
+  .game .chip {
+    position: relative;
+    z-index: 1;
+  }
+
+  .scores strong {
+    color: var(--text);
+  }
+
+  /* result title, links to the original page */
+  a.title {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+    a.title:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+  /* long addresses wrap instead of stretching the row */
+  .url {
+    overflow-wrap: anywhere;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0;
+  }
+
+  .scores {
+    text-align: right;
+  }
+
+    /* small score bar, the <i> inside is the filled part */
+    .meter {
+      display: inline-block;
+      width: 44px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--border);
+      vertical-align: middle;
+      overflow: hidden;
+    }
+
+      .meter i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+
+/* small graph in each row */
+.spark-box {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  text-align: center;
+}
+
+  .spark-x {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  .spark {
+    width: 170px;
+    height: 44px;
+    display: block;
+  }
+
+    .spark rect {
+      fill: rgba(46, 204, 113, .55);
+    }
+
+    /* dashed line = average */
+    .spark line {
+      stroke: var(--muted);
+      stroke-dasharray: 3 3;
+    }
+
+/* !SECTION */
+
+/* SECTION: GAME PAGE (big review chart) */
+
+#chart {
+  margin-top: 16px;
+  padding: 16px 20px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+
+  #chart h2 {
+    margin: 0 0 4px;
+    text-align: center;
+    font-size: 18px;
+  }
+
+    #chart h2 a {
+      color: inherit;
+    }
+
+  .center {
+    text-align: center;
+  }
+
+  .steam {
+    font-weight: bold;
+    font-size: 16px;
+  }
+
+.bihist {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+  .bihist .up {
+    fill: rgba(90, 140, 255, .7);
+    stroke: #2F5FBF;
+  }
+
+  .bihist .down {
+    fill: rgba(255, 90, 90, .7);
+    stroke: #B03030;
+  }
+
+  .bihist .axis {
+    stroke: var(--muted);
+  }
+
+  .bihist .grid {
+    stroke: var(--border);
+  }
+
+  .bihist text {
+    fill: var(--muted);
+    font-size: 13px;
+  }
+
+  .bihist .xlab,
+  .bihist .xtitle,
+  .bihist .ytitle {
+    text-anchor: middle;
+  }
+
+  .bihist .ylab {
+    text-anchor: end;
+  }
+
+  /* HowLongToBeat lines, coloured by the theme */
+  .bihist .hltb {
+    stroke-width: 2;
+  }
+
+/* each HowLongToBeat time in the key and its line share a colour */
+.main {
+  color: var(--main);
+  stroke: var(--main);
+}
+
+.extra {
+  color: var(--extra);
+  stroke: var(--extra);
+}
+
+.complete {
+  color: var(--complete);
+  stroke: var(--complete);
+}
+
+.hltb-key {
+  margin-right: 12px;
+  font-weight: 600;
+}
+
+/* !SECTION */
+
+/* SECTION: PAGER */
+
+#pager {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 20px 0;
+}
+
+  #pager a,
+  #pager .off {
+    min-width: 16px;
+    padding: 6px 10px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--text);
+    text-decoration: none;
+    background: var(--panel);
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
+  }
+
+    /* Prev on page 1, Next on the last page */
+    #pager .off {
+      opacity: .4;
+    }
+
+  /* the "..." between page numbers */
+  #pager span:not(.off) {
+    padding: 6px 2px;
+    color: var(--muted);
+  }
+
+/* !SECTION */
+
+/* SECTION: THEME SWITCHER (light / dim / dark buttons) */
+
+#theme {
+  display: inline-flex;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+  #theme a {
+    padding: 6px 12px;
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    background: var(--panel);
+  }
+
+    #theme a + a {
+      border-left: 1px solid var(--input-border);
+    }
+
+/* !SECTION */
+
+/* SECTION: SELECTED STATE (current page, current theme) */
+
+#pager a[aria-current],
+#theme a[aria-current] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+/* !SECTION */
