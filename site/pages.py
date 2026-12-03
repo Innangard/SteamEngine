@@ -110,9 +110,8 @@ def read_page():
     return saved["page"], saved["pieces"]
 
 
-# One copy of a repeated piece with its values filled in
-def piece(name, **values):
-    return fill(read_page()[1][name], values)
+def piece(piece_name, **values):
+    return fill(read_page()[1][piece_name], values)
 
 
 # Mark the chosen <option> of one <select>, e.g. rank = bm25
