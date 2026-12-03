@@ -21,7 +21,7 @@ import re
 import sqlite3
 
 
-STEAM_API_KEY = '6DAB5A989112A05893E33A4A6EE588E6'
+STEAM_API_KEY = '6DAB5A989112A05893E33A4A6EE588E6' # i cancelled ts bih get fuhed
 # Folder this script lives in, so paths work no matter where we run it from
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CRAWL_DIR = os.path.join(SCRIPT_DIR, 'crawl_data')
