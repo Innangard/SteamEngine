@@ -14,18 +14,19 @@ PUB_RE        = re.compile(r"\bPublishers?:?\s*(.{1,80}?)\s*(?=Released|Release 
 TAG_WORD_RE   = re.compile(r"2\.5D|[A-Za-z0-9][\w'+-]*")    # 2.5D is the only tag with a dot
 TAG_STOPWORDS = {"and", "of", "the", "a", "an", "to", "in", "on", "for", "with", "em"}
 
-# Where to look for the database, first one found is used
-DB_PATHS = ("crawl.db", "crawl_data/crawl.db", "crawler/crawl_data/crawl.db", "../crawler/crawl_data/crawl.db")
+# Folder this file lives in, so paths work no matter where the server is started from
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# Where to look for the database, first one found is used
+DB_PATHS = (os.path.join(SCRIPT_DIR, "crawl.db"),
+            os.path.join(SCRIPT_DIR, "..", "crawler", "crawl_data", "crawl.db"))
 
 #  HELPER FUNCTIONS
-
 # Open the crawl database read only, or stop with a clear message if it's missing
 def open_db(path):
     if not os.path.isfile(path):
         sys.exit(f"Database not found: {os.path.abspath(path)}\nUsage: python3 {sys.argv[0]} path/to/crawl.db")
     return sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
-
 
 # Wilson lower bound: a % positive score that doesn't trust games with only a few reviews
 def wilson(pos, total, z=1.96):
@@ -35,7 +36,6 @@ def wilson(pos, total, z=1.96):
     centre = p + z * z / (2 * total)
     spread = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total))
     return (centre - spread) / (1 + z * z / total)
-
 
 # Pull the tag words out of a store page, e.g. "Open World Survival" -> Open, World, Survival
 def tags_from_text(text):
@@ -51,7 +51,6 @@ def tags_from_text(text):
             tags.append(word)
     return tags
 
-
 # Developer and publisher from a store page, e.g. "valve / valve"
 def company_from_text(text):
     found = []
@@ -59,7 +58,6 @@ def company_from_text(text):
         match = regex.search(text or "")
         found.append(match.group(1).strip(" ,:") if match else "")
     return " / ".join(found).lower()
-
 
 # Share of reviews from people with 10h+, and the playtime bucket the middle review falls in
 def bucket_stats(buckets, total):
@@ -77,16 +75,16 @@ def bucket_stats(buckets, total):
             return engaged / total, b.get("label")
     return engaged / total, None
 
-
 # The first database path that exists, or the one given on the command line
 def find_db():
     if len(sys.argv) > 1:
         return sys.argv[1]
-    return next((p for p in DB_PATHS if os.path.isfile(p)), "crawl.db")
-
+    for path in DB_PATHS:
+        if os.path.isfile(path):
+            return path
+    return DB_PATHS[-1]     # not found, so open_db's error names the usual spot
 
 #  LOAD THE GAMES
-
 # Every game with reviews, plus the url ids that belong to each game. Tags and company are added from the index later
 def load_games(db):
     # pick one page per game: one the crawler saved first, then the shortest url
@@ -144,9 +142,7 @@ def load_games(db):
         }
     return games, page_ids
 
-
 #  PAGERANK
-
 # PageRank over every crawled url, returns 0..1 scores for games and for pages
 def pagerank(db, games, page_ids, damping=0.85, max_rounds=100, tolerance=1e-8):
     # give every url a number 0..n-1

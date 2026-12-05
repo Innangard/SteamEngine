@@ -9,7 +9,7 @@ HLTB_NAMES = {"main": "Main Story", "extra": "Extras", "complete": "Completionis
 THEMES     = ("light", "dim", "dark")
 PAGE_FILE  = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 
-# Advanced Search fields and their default values, the panel opens when any of them is changed
+# Advanced Search fields and their default values, used to fill in the form
 ADV_DEFAULTS = {
     "allw": "", "phrase": "", "anyw": "", "nonew": "",
     "match": "any", "fields": "all", "company": "", "tags": "",
@@ -17,31 +17,33 @@ ADV_DEFAULTS = {
     "w": "40", "t": "90", "s": "20", "sort": "score",
 }
 
-
 #  HELPER FUNCTIONS
-
 # Make text safe to put inside HTML
 def esc(text):
     return html.escape(str(text if text is not None else ""))
-
 
 # 12345 -> "12,345"
 def fmt(n):
     return f"{n:,}"
 
-
 # 0.87 -> "87%"
 def pct(x):
     return f"{round(x * 100)}%"
 
+# 0.4567 -> "0.46", or "–" when there's no number (a search with no words has no text score)
+def two_places(x):
+    if x is None:
+        return "–"
+    return f"{x:.2f}"
 
-# A link to the search page with these parameters, leaving out empty ones
+# A link to the search page with these parameters, leaving out empty ones.
+# "adv" is dropped so the link closes Advanced Search, unless it's passed in changes
 def search_url(p, **changes):
     params = dict(p)
+    params.pop("adv", None)
     params.update(changes)
     params = {k: v for k, v in params.items() if v not in ("", None)}
     return "/search?" + urlencode(params)
-
 
 # The parameter as a whole number, or the default if it's missing or not a number
 def to_int(p, key, default):
@@ -50,9 +52,7 @@ def to_int(p, key, default):
     except ValueError:
         return default
 
-
 #  BUILD THE SEARCH
-
 # Turn the search box plus the Advanced Search fields into one query, parts joined with AND
 def build_query(p):
     main   = p.get("q", "").strip()
@@ -80,19 +80,15 @@ def build_query(p):
 
     return " ".join(x for x in [" AND ".join(parts)] + none_w if x)
 
-
 # Words from the query, used to highlight matching tags
 def search_words(q):
     found = re.findall(r"(?<![\w-])\w[\w'+-]*", q.lower())
     return [w for w in found if w not in ("and", "or", "not")]
 
-
 #  FILLING IN index.html
-
 # Replace each {name} in the text with its value, in one pass so typed text is never filled in twice
 def fill(text, values):
     return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m.group(1), m.group(0))), text)
-
 
 # index.html split into the page itself and its repeated pieces. Read again only when the file changes
 saved = {"changed": None}
@@ -109,10 +105,8 @@ def read_page():
         saved["changed"] = changed
     return saved["page"], saved["pieces"]
 
-
 def piece(piece_name, **values):
     return fill(read_page()[1][piece_name], values)
-
 
 # Mark the chosen <option> of one <select>, e.g. rank = bm25
 def mark_selected(text, name, value):
@@ -124,7 +118,6 @@ def mark_selected(text, name, value):
     else:
         part = part.replace(f"<option>{value}</option>", f"<option selected>{value}</option>")
     return text[:start] + part + text[end:]
-
 
 # The whole page. "page" picks what shows: home, results, chart or message
 def render(page, title, theme, back="/", **values):
@@ -142,13 +135,10 @@ def render(page, title, theme, back="/", **values):
         filled[t] = ' aria-current="true"' if t == theme else ""
     return fill(read_page()[0], filled)
 
-
 def home_page(theme):
     return render("home", "Steam Engine", theme)
 
-
 #  RESULTS PAGE
-
 def results_page(p, d, all_tags, theme, back):
     words = search_words(d["query"])
 
@@ -163,8 +153,11 @@ def results_page(p, d, all_tags, theme, back):
 
     # every mini graph on the page uses the same scale
     average = d["spark"]["average"]
-    gaps = [abs(v - a) for g in d["results"] for v, a in zip(g["bars"], average) if v is not None and a is not None]
-    scale = max([0.01] + gaps)
+    scale = 0.01
+    for g in d["results"]:
+        for v, a in zip(g["bars"], average):
+            if v is not None and a is not None:
+                scale = max(scale, abs(v - a))
 
     rows = []
     for g in d["results"]:
@@ -188,8 +181,8 @@ def results_page(p, d, all_tags, theme, back):
     def checked(name):
         return " checked" if p.get(name) == "1" else ""
 
-    # open the panel when the Advanced Search button was used or any of its fields is changed
-    is_open = p.get("adv") == "1" or any(p.get(k, default) != default for k, default in ADV_DEFAULTS.items())
+    # only the Advanced Search button (and removing a chosen tag) opens the panel, every other search closes it
+    is_open = p.get("adv") == "1"
 
     text = render("results", (p.get("q", "").strip() or "All games") + " - Steam Engine", theme, back,
                   q=esc(p.get("q", "")), boost=checked("boost"), case=checked("case"),
@@ -204,7 +197,6 @@ def results_page(p, d, all_tags, theme, back):
         text = mark_selected(text, name, p.get(name, ADV_DEFAULTS.get(name, "pagerank")))
     return mark_selected(text, "per_page", str(d["per_page"]))
 
-
 # The original page, or a page explaining why there isn't one
 def link(g):
     if g.get("url"):
@@ -217,7 +209,6 @@ def link(g):
         app = ""
     return "/unavailable?" + urlencode({"reason": reason, "title": g["title"], "app": app})
 
-
 # One result row for a game. The whole row links to its review chart
 def game_row(g, p, words, spark, scale, back):
     return piece("game_row",
@@ -227,14 +218,12 @@ def game_row(g, p, words, spark, scale, back):
                  total=fmt(g["total"]), pct=pct(g["pct"]), engage=pct(g["engage"]),
                  median=f" · median {esc(g['median'])}" if g.get("median") else "",
                  spark=sparkline(g["bars"], spark, scale),
-                 text=f"{g['text']:.2f}", pagerank=f"{g['pagerank']:.2f}", quality=f"{g['quality']:.2f}", score=f"{g['score']:.2f}")
-
+                 text=two_places(g["text"]), pagerank=f"{g['pagerank']:.2f}", quality=f"{g['quality']:.2f}", score=f"{g['score']:.2f}")
 
 # One result row for a page that isn't a game. The whole row links to the page
 def page_row(g):
     return piece("page_row", link=esc(link(g)), title=esc(g["title"]), url=esc(g.get("url") or "no web address"),
-                 text=f"{g['text']:.2f}", pagerank=f"{g['pagerank']:.2f}", score=f"{g['score']:.2f}")
-
+                 text=two_places(g["text"]), pagerank=f"{g['pagerank']:.2f}", score=f"{g['score']:.2f}")
 
 # Tag links for a game: 5 shown, matching tags first, the rest behind "+N more"
 def tag_chips(tags, p, words):
@@ -257,7 +246,6 @@ def tag_chips(tags, p, words):
     if len(ordered) > 5:
         shown += piece("more_tags", count=len(ordered) - 5, tags="".join(chip(t) for t in ordered[5:]))
     return shown
-
 
 # Mini graph in each row, bars go up or down from the average (dashed line)
 def sparkline(bars, spark, scale):
@@ -294,7 +282,6 @@ def sparkline(bars, spark, scale):
     return piece("spark", what=what, bars="".join(rects), first=esc(first), last=esc(last),
                  caption1=caption[0], caption2=caption[1])
 
-
 # Page links like: « Prev 1 … 4 5 [6] 7 8 … 31 Next »
 def pager(p, cur, last):
     if last <= 1:
@@ -316,9 +303,7 @@ def pager(p, cur, last):
     parts.append(page_link(cur + 1, "Next »", cur == last))
     return "".join(parts)
 
-
 #  GAME PAGE (big review chart)
-
 def game_page(aid, d, theme, back):
     times = d.get("times") or {}
     marks = d.get("marks") or {}
@@ -332,7 +317,6 @@ def game_page(aid, d, theme, back):
                   hltb=hltb, grid=grid, bars=bars, lines=lines)
     here = "/game/" + str(aid) + "?" + urlencode({"back": back})
     return render("chart", d["title"] + " - Steam Engine", theme, here, chart=chart)
-
 
 # Reviews by hours played: recommended bars go up, not recommended go down.
 # Square root scale so small counts stay visible. The sizes match the chart piece in index.html
@@ -392,21 +376,17 @@ def bihistogram(d):
 
     return "".join(grid), "".join(bars), "".join(lines)
 
-
 #  OTHER PAGES
-
 # "Page not available", "Page not found" and search errors
 def message_page(heading, text, theme, extra=""):
     message = piece("message", heading=esc(heading), text=esc(text), extra=extra)
     return render("message", heading + " - Steam Engine", theme, results=message)
-
 
 def unavailable_page(title, reason, app, theme):
     text  = f'"{title}" has no page to show. ' if title else "This result has no page to show. "
     text += reason or "The crawler did not save a web address for it."
     extra = piece("steam_link", app=app) if app.isdigit() else ""
     return message_page("Page not available", text, theme, extra)
-
 
 def not_found_page(theme):
     return message_page("Page not found", "There's no page at this address.", theme)
